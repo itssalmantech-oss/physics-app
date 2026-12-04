@@ -1,6 +1,8 @@
 # Smart Physics Numerical Solver
 
 A simple desktop application that helps students learn Physics and solve numerical problems step by step.
+## 100% Offline:
+The application works completely offline. No internet connection is required to use its features.
 
 ## Features
 
@@ -51,3 +53,6 @@ A student project created to make Physics numerical problems easier to understan
 ## Screen Shorts
 
 ![whole window](image.png)
+![Converter](image-1.png)
+![Choise what you find](image-2.png)
+![Example](image-3.png)
