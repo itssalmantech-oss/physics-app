@@ -1,0 +1,72 @@
+# Smart Physics Numerical Solver
+
+A Windows desktop learning application built with Python, Tkinter, and ttk. It calculates 20 introductory Physics quantities and presents worked steps, SI units, and a plain-English explanation. Offline tools include a unit converter, formula library, practice quizzes, time-based graphs, and PDF solution export.
+
+## Run on Windows
+
+1. Install Python 3.10 or later from python.org. During installation, enable **Add Python to PATH** and include **tcl/tk and IDLE**.
+2. Open PowerShell in this project folder.
+3. Install the two feature dependencies:
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+
+4. Start the app:
+
+```powershell
+python main.py
+```
+
+Run the automated checks with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The app and its learning tools work offline after Python and the listed packages are installed.
+
+## Using the app
+
+- Choose **Physics Topics** in the sidebar, then choose a topic and the quantity to calculate. Each quantity has its own rearranged equation and only asks for the values needed.
+- Enter values in the SI units shown. Use **Unit Converter** for common speed, length, mass, energy, time, and temperature conversions.
+- Use **Formula Information** or **Formula Library** to read definitions and assumptions. **Try Example** fills the input fields; **Calculate Answer** shows all steps; **Save Solution as PDF** opens a save dialog after a successful calculation.
+- **Practice Quiz** includes beginner and intermediate question sets with scoring and answer explanations. **Graph Generator** accepts typed measurements or built-in sample data for distance-, velocity-, and acceleration-time graphs.
+- Gravitational calculations use `g = 9.81 m/s²`.
+
+## Topics and formulas
+
+| Topic | Calculations |
+| --- | --- |
+| Motion | Speed, distance, time, acceleration, final velocity |
+| Force | Force, mass, acceleration, weight |
+| Work, Energy & Power | Work, power, kinetic energy, gravitational potential energy |
+| Electricity | Voltage, current, resistance, electrical power, electrical energy |
+| Density & Pressure | Density, pressure |
+
+The work formula assumes constant force parallel to displacement. Work and pressure use force magnitudes; kinetic energy uses speed magnitude. Velocity and acceleration retain signs to show direction. Gravitational potential energy uses signed vertical height relative to the chosen reference. Masses, distances, times, areas, and volumes are checked according to their physical meaning. Calculations retain full floating-point precision; displayed values use scientific notation when useful.
+
+## Project structure
+
+```text
+physics app/
+├── main.py
+├── physics_formulas.py
+├── physics_tools.py
+├── README.md
+├── requirements.txt
+└── tests/
+    ├── test_physics_formulas.py
+    └── test_physics_tools.py
+```
+
+## Beginner project overview
+
+- `physics_formulas.py` stores variable units and meanings, formulas, validation rules, and calculation/solution-step logic.
+- `physics_tools.py` contains offline unit conversions, quiz data and scoring, graph-data validation, display formatting, and PDF export.
+- `main.py` builds the themed Tkinter interface and connects its navigation, solver, and learning tools.
+- `tests/` checks the formula engine and the new conversion, quiz, graph, scientific-formatting, and PDF features using `unittest`.
+
+## Assumptions and limitations
+
+These are introductory formula calculators. They assume constant speed for distance/time rearrangements, constant acceleration for the velocity equations, and the stated simplified assumptions for work and electrical relationships. The solver accepts SI quantities; convert other units before using the solver. Graphs show time on the horizontal axis and do not infer intermediate values. A graphical display is required to launch the Tkinter interface.

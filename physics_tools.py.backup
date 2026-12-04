@@ -1,0 +1,283 @@
+"""Offline learning tools used by the Smart Physics Numerical Solver."""
+
+from dataclasses import dataclass
+import math
+from pathlib import Path
+
+from physics_formulas import format_number
+
+
+@dataclass(frozen=True)
+class Conversion:
+    category: str
+    source: str
+    target: str
+    scale: float
+    offset: float = 0.0
+
+    @property
+    def label(self):
+        source = self.source.replace("°C", "deg C")
+        target = self.target.replace("°C", "deg C")
+        return f"{source} to {target}"
+
+    @property
+    def display_source(self):
+        return self.source.replace("°C", "deg C")
+
+    @property
+    def display_target(self):
+        return self.target.replace("°C", "deg C")
+
+
+CONVERSIONS = (
+    Conversion("Speed", "km/h", "m/s", 1 / 3.6),
+    Conversion("Speed", "m/s", "km/h", 3.6),
+    Conversion("Length", "cm", "m", 0.01),
+    Conversion("Length", "m", "cm", 100),
+    Conversion("Length", "mm", "m", 0.001),
+    Conversion("Length", "m", "mm", 1000),
+    Conversion("Mass", "g", "kg", 0.001),
+    Conversion("Mass", "kg", "g", 1000),
+    Conversion("Energy", "kJ", "J", 1000),
+    Conversion("Energy", "J", "kJ", 0.001),
+    Conversion("Time", "min", "s", 60),
+    Conversion("Time", "s", "min", 1 / 60),
+    Conversion("Time", "h", "s", 3600),
+    Conversion("Time", "s", "h", 1 / 3600),
+    Conversion("Temperature", "°C", "K", 1, 273.15),
+    Conversion("Temperature", "K", "°C", 1, -273.15),
+)
+
+CONVERSION_BY_LABEL = {conversion.label: conversion for conversion in CONVERSIONS}
+
+
+def convert_value(raw_value, conversion):
+    """Convert a finite numeric value using the selected conversion rule."""
+    try:
+        value = float(raw_value)
+    except (TypeError, ValueError):
+        raise ValueError("Enter a valid number.") from None
+    if not math.isfinite(value):
+        raise ValueError("Enter a finite number.")
+    converted = value * conversion.scale + conversion.offset
+    if not math.isfinite(converted):
+        raise ValueError("This value is too large to convert.")
+    if conversion.source == "K" and value < 0:
+        raise ValueError("Kelvin cannot be below absolute zero.")
+    if conversion.target == "K" and converted < 0:
+        raise ValueError("Temperature cannot be below absolute zero.")
+    return converted
+
+
+QUIZ_QUESTIONS = {
+    "Beginner": (
+        {
+            "question": "A runner travels 100 m in 20 s. What is the average speed?",
+            "options": ("2 m/s", "5 m/s", "20 m/s", "120 m/s"),
+            "answer": 1,
+            "explanation": "Speed = distance ÷ time = 100 ÷ 20 = 5 m/s.",
+        },
+        {
+            "question": "What is the SI unit of force?",
+            "options": ("Joule (J)", "Watt (W)", "Newton (N)", "Pascal (Pa)"),
+            "answer": 2,
+            "explanation": "Force is measured in newtons (N).",
+        },
+        {
+            "question": "What is the weight of a 2 kg object near Earth? Use g = 9.81 m/s².",
+            "options": ("2 N", "9.81 N", "19.62 N", "98.1 N"),
+            "answer": 2,
+            "explanation": "Weight = mass × g = 2 × 9.81 = 19.62 N.",
+        },
+        {
+            "question": "Which unit measures energy?",
+            "options": ("Joule (J)", "Meter (m)", "Ampere (A)", "Kilogram (kg)"),
+            "answer": 0,
+            "explanation": "Energy and work are measured in joules (J).",
+        },
+        {
+            "question": "How many meters are in 250 cm?",
+            "options": ("0.25 m", "2.5 m", "25 m", "2500 m"),
+            "answer": 1,
+            "explanation": "Divide centimeters by 100: 250 cm = 2.5 m.",
+        },
+    ),
+    "Intermediate": (
+        {
+            "question": "A 5 kg object accelerates at 3 m/s². What net force acts on it?",
+            "options": ("1.67 N", "8 N", "15 N", "30 N"),
+            "answer": 2,
+            "explanation": "Newton’s second law: F = ma = 5 × 3 = 15 N.",
+        },
+        {
+            "question": "A 12 V supply is connected across a 4 Ω resistor. What current flows?",
+            "options": ("0.33 A", "3 A", "8 A", "48 A"),
+            "answer": 1,
+            "explanation": "Ohm’s law: I = V ÷ R = 12 ÷ 4 = 3 A.",
+        },
+        {
+            "question": "A 2 kg object moves at 4 m/s. What is its kinetic energy?",
+            "options": ("8 J", "16 J", "24 J", "32 J"),
+            "answer": 1,
+            "explanation": "KE = ½mv² = 0.5 × 2 × 4² = 16 J.",
+        },
+        {
+            "question": "A 60 N force acts over an area of 3 m². What pressure is produced?",
+            "options": ("20 Pa", "57 Pa", "63 Pa", "180 Pa"),
+            "answer": 0,
+            "explanation": "Pressure = force ÷ area = 60 ÷ 3 = 20 Pa.",
+        },
+        {
+            "question": "A device transfers 240 J of energy in 8 s. What is its power?",
+            "options": ("30 W", "32 W", "248 W", "1920 W"),
+            "answer": 0,
+            "explanation": "Power = energy ÷ time = 240 ÷ 8 = 30 W.",
+        },
+    ),
+}
+
+
+def score_quiz(answers, difficulty="Beginner"):
+    """Return a score and per-question feedback for a completed quiz."""
+    if difficulty not in QUIZ_QUESTIONS:
+        raise ValueError("Choose Beginner or Intermediate difficulty.")
+    questions = QUIZ_QUESTIONS[difficulty]
+    feedback = []
+    score = 0
+    for index, question in enumerate(questions):
+        selected = answers[index] if index < len(answers) else None
+        correct = selected == question["answer"]
+        score += int(correct)
+        feedback.append(
+            {
+                "selected": selected,
+                "correct": correct,
+                "correct_index": question["answer"],
+                "explanation": question["explanation"],
+            }
+        )
+    return {"score": score, "total": len(questions), "feedback": feedback}
+
+
+GRAPH_TYPES = {
+    "Distance-time": ("Distance (m)", "Distance"),
+    "Velocity-time": ("Velocity (m/s)", "Velocity"),
+    "Acceleration-time": ("Acceleration (m/s^2)", "Acceleration"),
+}
+
+GRAPH_EXAMPLES = {
+    "Distance-time": ((0, 2, 4, 6, 8), (0, 4, 8, 12, 16)),
+    "Velocity-time": ((0, 2, 4, 6, 8), (0, 3, 6, 6, 6)),
+    "Acceleration-time": ((0, 2, 4, 6, 8), (2, 2, 0, -1, -1)),
+}
+
+
+def validate_graph_data(graph_type, time_values, measured_values):
+    """Validate comma-separated graph data and return numeric x/y lists."""
+    if graph_type not in GRAPH_TYPES:
+        raise ValueError("Choose a supported graph type.")
+    try:
+        times = [float(value.strip()) for value in time_values.split(",")]
+        values = [float(value.strip()) for value in measured_values.split(",")]
+    except (AttributeError, TypeError, ValueError):
+        raise ValueError("Enter numbers separated by commas.") from None
+    if len(times) < 2:
+        raise ValueError("Enter at least two matching data points.")
+    if len(times) != len(values):
+        raise ValueError("Enter the same number of times and measurements.")
+    if any(not math.isfinite(value) for value in times + values):
+        raise ValueError("Graph data must contain finite numbers.")
+    if any(value < 0 for value in times):
+        raise ValueError("Time values cannot be negative.")
+    if any(later <= earlier for earlier, later in zip(times, times[1:])):
+        raise ValueError("Enter time values in strictly increasing order.")
+    if graph_type == "Distance-time" and any(value < 0 for value in values):
+        raise ValueError("Distance values cannot be negative.")
+    return times, values
+
+
+def plot_graph(axes, graph_type, time_values, measured_values):
+    """Validate measurements, draw a labeled time graph, and return plotted data."""
+    times, values = validate_graph_data(graph_type, time_values, measured_values)
+    value_label, title = GRAPH_TYPES[graph_type]
+    axes.clear()
+    axes.plot(times, values, marker="o", color="#1769aa", linewidth=2)
+    axes.set_title(f"{title}-time graph", color="#284467", pad=12)
+    axes.set_xlabel("Time (s)")
+    axes.set_ylabel(value_label)
+    axes.grid(True, color="#dce4ee", alpha=0.8)
+    axes.set_facecolor("#f7f9fc")
+    return times, values
+
+
+def write_solution_pdf(file_path, solution):
+    """Write a worked solution as an offline PDF document."""
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import inch
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    except ImportError as error:
+        raise RuntimeError("PDF export needs ReportLab. Install the project requirements first.") from error
+
+    formula = solution["formula"]
+    styles = getSampleStyleSheet()
+    styles.add(
+        ParagraphStyle(
+            name="PhysicsHeading",
+            parent=styles["Heading2"],
+            textColor=colors.HexColor("#1769aa"),
+            spaceBefore=12,
+            spaceAfter=5,
+        )
+    )
+    styles.add(
+        ParagraphStyle(
+            name="PhysicsAnswer",
+            parent=styles["Heading1"],
+            textColor=colors.HexColor("#105381"),
+            backColor=colors.HexColor("#e8f3fb"),
+            borderPadding=10,
+            spaceBefore=8,
+            spaceAfter=12,
+        )
+    )
+
+    def pdf_text(value):
+        replacements = {
+            "×": "x", "÷": "/", "−": "-", "²": "^2", "³": "^3",
+            "Ω": "ohm", "ρ": "rho", "→": "to", "°": " deg ",
+            "½": "1/2", "µ": "u", "–": "-", "’": "'",
+        }
+        for source, target in replacements.items():
+            value = value.replace(source, target)
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
+
+    story = [
+        Paragraph("Smart Physics Numerical Solver", styles["Title"]),
+        Paragraph(pdf_text(formula.name), styles["Heading2"]),
+        Paragraph("Worked solution", styles["PhysicsHeading"]),
+        Paragraph("<b>Given values</b><br/>" + pdf_text(solution["given"]), styles["BodyText"]),
+        Spacer(1, 8),
+        Paragraph(f"<b>What to find:</b> {pdf_text(formula.target.name)} ({pdf_text(formula.target.unit)})", styles["BodyText"]),
+        Paragraph("<b>Formula</b><br/>" + pdf_text(formula.equation), styles["PhysicsHeading"]),
+        Paragraph("<b>Values in the formula</b><br/>" + pdf_text(solution["substitution"]), styles["BodyText"]),
+        Paragraph("<b>Calculation</b><br/>" + pdf_text(solution["calculation"]), styles["PhysicsHeading"]),
+        Paragraph(
+            f"{pdf_text(formula.target.name)} = {pdf_text(format_number(solution['result']))} {pdf_text(formula.target.unit)}",
+            styles["PhysicsAnswer"],
+        ),
+        Paragraph("<b>Explanation</b><br/>" + pdf_text(solution["explanation"]), styles["BodyText"]),
+    ]
+    document = SimpleDocTemplate(
+        str(Path(file_path)),
+        pagesize=letter,
+        rightMargin=0.75 * inch,
+        leftMargin=0.75 * inch,
+        topMargin=0.7 * inch,
+        bottomMargin=0.7 * inch,
+        title=f"Physics solution: {formula.name}",
+    )
+    document.build(story)
